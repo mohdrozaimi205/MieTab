@@ -1,0 +1,56 @@
+name: Build MieTab
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    # Semak projek Android Studio masih boleh dibina
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - run: ./gradlew assembleDebug --stacktrace
+
+  pages:
+    # Web app di https://mohdrozaimi205.github.io/MieTab/ — app ambil versi terbaru dari sini
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sediakan laman
+        run: |
+          mkdir -p site
+          cp web/index.html web/manifest.json web/*.png web/version.json web/MieTab.apk site/
+          touch site/.nojekyll
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
+
+  release:
+    needs: [ apk ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baca versi
+        run: echo "VER=$(cat VERSION)" >> $GITHUB_ENV
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}-b${{ github.run_number }}
+          name: MieTab v${{ env.VER }} (build ${{ github.run_number }})
+          body: |
+            - **MieTab.apk** → pasang di tablet (update seterusnya keluar sendiri dalam app)
+            - **Web app** → https://mohdrozaimi205.github.io/MieTab/
+            - Perlukan MieDash Agent di Laptop L & Laptop D (repo MieDash)
+          files: web/MieTab.apk
